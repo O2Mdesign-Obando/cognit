@@ -365,6 +365,116 @@ export const SYNTHETIC_COGNIT_DEMO = Object.freeze({
   scheduling: {
     operatingDate: COGNIT_DEMO_SCENARIO.operatingDate,
     season: { id: "fall-2026", label: "Fall 2026", startDate: "2026-08-24", endDate: "2026-10-17" },
+    walkthrough: {
+      id: "cognit-digital-storytelling-schedule-01",
+      sessionId: "demo-session-storytelling-today",
+      contextId: "demo-context-northfield-studio",
+      title: "Digital Storytelling Lab schedule review",
+      inputs: {
+        course: {
+          id: "demo-course-digital-storytelling-lab",
+          name: "Digital Storytelling Lab",
+          durationMinutes: 90,
+          capacity: 7,
+          requiredCoaches: 1
+        },
+        students: [
+          {
+            id: "demo-student-mina-park",
+            name: "Mina Park",
+            enrollmentStatus: "active",
+            availabilityConfirmed: true,
+            availability: [
+              { date: "2026-09-05", startTime: "09:30", endTime: "12:00" },
+              { date: "2026-09-08", startTime: "15:30", endTime: "18:00" }
+            ]
+          },
+          {
+            id: "demo-student-ava-thompson",
+            name: "Ava Thompson",
+            enrollmentStatus: "active",
+            availabilityConfirmed: true,
+            availability: [
+              { date: "2026-09-05", startTime: "09:30", endTime: "12:00" },
+              { date: "2026-09-08", startTime: "16:00", endTime: "18:00" }
+            ]
+          }
+        ],
+        coaches: [
+          {
+            id: "demo-coach-jordan-ellis",
+            name: "Jordan Ellis",
+            status: "active",
+            eligibleCourseIds: ["demo-course-creative-app-lab", "demo-course-digital-storytelling-lab"],
+            leaveDates: [],
+            availability: [
+              { date: "2026-09-05", startTime: "09:00", endTime: "13:00" },
+              { date: "2026-09-08", startTime: "14:30", endTime: "19:30" }
+            ],
+            commitments: [
+              { id: "demo-private-commitment-jordan-sep-5", date: "2026-09-05", startTime: "10:00", endTime: "11:30" },
+              { id: "demo-session-creative-tuesday", date: "2026-09-08", startTime: "18:00", endTime: "19:30" }
+            ]
+          },
+          {
+            id: "demo-coach-avery-cole",
+            name: "Avery Cole",
+            status: "on_leave",
+            eligibleCourseIds: ["demo-course-digital-storytelling-lab"],
+            leaveDates: ["2026-09-05", "2026-09-08"],
+            availability: [],
+            commitments: []
+          }
+        ],
+        rooms: [
+          {
+            id: "media-studio",
+            name: "Media Studio",
+            status: "active",
+            capacity: 8,
+            availability: [
+              { date: "2026-09-05", startTime: "09:00", endTime: "13:00" },
+              { date: "2026-09-08", startTime: "14:30", endTime: "20:00" }
+            ],
+            commitments: []
+          },
+          {
+            id: "project-room",
+            name: "Project Room",
+            status: "inactive",
+            capacity: 5,
+            availability: [],
+            commitments: []
+          }
+        ],
+        operatingHours: [
+          { date: "2026-09-05", startTime: "09:00", endTime: "13:00" },
+          { date: "2026-09-08", startTime: "14:30", endTime: "20:00" }
+        ]
+      },
+      proposals: [
+        {
+          id: "storytelling-current-v1",
+          version: 1,
+          label: "Current Saturday proposal",
+          date: "2026-09-05",
+          startTime: "10:00",
+          endTime: "11:30",
+          roomId: "media-studio",
+          coachId: "demo-coach-jordan-ellis"
+        },
+        {
+          id: "storytelling-alternative-v1",
+          version: 1,
+          label: "Tuesday alternative",
+          date: "2026-09-08",
+          startTime: "16:00",
+          endTime: "17:30",
+          roomId: "media-studio",
+          coachId: "demo-coach-jordan-ellis"
+        }
+      ]
+    },
     roomsByContext: {
       "demo-context-northfield-studio": [
         { id: "studio-2", name: "Studio 2", capacity: 8, type: "Creative technology", status: "active", availability: "Working hours" },
