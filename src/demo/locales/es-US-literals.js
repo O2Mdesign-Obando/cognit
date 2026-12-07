@@ -11,7 +11,7 @@ export const esUSLiterals = Object.freeze({
   "Center Operations": "Operaciones del Centro", "Operating context": "Contexto operativo",
   "Home": "Inicio", "Today": "Hoy", "Communication": "Comunicación", "Rosters": "Listas",
   "Academics": "Académico", "Reports": "Informes", "Financials": "Finanzas", "Courses": "Cursos",
-  "Scheduling": "Programación", "What’s New": "Novedades", "Settings": "Configuración", "Sign out": "Cerrar sesión",
+  "Scheduling": "Programación", "Review conflicts": "Revisar conflictos", "Compare revised schedule": "Comparar horario revisado", "What’s New": "Novedades", "Settings": "Configuración", "Sign out": "Cerrar sesión",
   "Center sections": "Secciones del Centro", "Academics pages": "Páginas académicas", "User utilities": "Utilidades de usuario",
   "← Course portfolio": "← Portafolio de cursos", "Course operations": "Operaciones del curso",
   "Active": "Activo", "Inactive": "Inactivo", "HQ curriculum · v3.2": "Plan de estudios de la sede central · v3.2",
@@ -915,4 +915,13 @@ export const esUSLiterals = Object.freeze({
   , "← Session": "← Sesión", "Staffing gap": "Necesidad de personal", "Assign a Coach to Digital Storytelling Lab": "Asignar un Instructor a Digital Storytelling Lab", "Availability, context authorization, expertise, and workload are evaluated without exposing another program’s private session details.": "Se evalúan la disponibilidad, la autorización del contexto, la experiencia y la carga de trabajo sin mostrar detalles privados de sesiones de otro programa."
   , "Candidate Coaches": "Instructores candidatos", "Suitable expertise · high workload": "Experiencia adecuada · carga de trabajo alta", "Unavailable in another authorized program at this time": "No disponible en otro programa autorizado en este horario", "Available · active in Northfield · moderate workload": "Disponible · activo en Northfield · carga de trabajo moderada", "Valid assignment · transferable technical coaching experience": "Asignación válida · experiencia técnica transferible de instrucción", "Strong storytelling expertise": "Amplia experiencia en narración", "Unavailable · on leave through September 8": "No disponible · con licencia hasta el 8 de septiembre"
   , "Confirm Coach assignment": "Confirmar asignación de Instructor", "Priya Nair assigned. The shared session record is now staffed.": "Priya Nair fue asignada. El registro compartido de la sesión ahora cuenta con personal."
+
+  // Connected scheduling walkthrough; names and room labels remain authored identifiers.
+  , "Current proposal": "Propuesta actual", "Alternative": "Alternativa"
+  , "Current Saturday proposal": "Propuesta actual del sábado", "Tuesday alternative": "Alternativa del martes"
+  , "90 minutes · capacity 7 · 1 Coach required": "90 minutos · capacidad 7 · se requiere 1 Instructor"
+  , "Saturday · 10:00–11:30 AM · Media Studio · Mina Park, Ava Thompson": "Sábado · 10:00–11:30 a. m. · Estudio multimedia · Mina Park, Ava Thompson"
+  , "38 enrollments. Four courses. One workable week.": "38 inscripciones. Cuatro cursos. Una semana viable."
+  , "Bring student availability, Coach commitments, room capacity, and course requirements together.": "Reúne la disponibilidad de los estudiantes, los compromisos de los Instructores, la capacidad de las salas y los requisitos de los cursos."
+  , "Coach assignment pending": "Asignación de Instructor pendiente", "Upcoming": "Próximamente"
 });

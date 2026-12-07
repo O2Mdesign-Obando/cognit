@@ -1,4 +1,5 @@
 import { SYNTHETIC_COGNIT_DEMO } from "./cognit-demo-data.js";
+import { normalizeSchedulingWalkthroughState, projectConfirmedSchedule } from "./cognit-scheduling-walkthrough.js";
 
 const data = SYNTHETIC_COGNIT_DEMO;
 const byId = (items, id) => items.find((item) => item.id === id);
@@ -165,4 +166,17 @@ export function getCognitDemoPerspectiveModel(role) {
 
 export function getCognitDemoData() {
   return data;
+}
+
+export function getCognitSchedulingProjection(walkthroughState) {
+  const scenario = data.scheduling.walkthrough;
+  const state = normalizeSchedulingWalkthroughState(walkthroughState, scenario);
+  const sessions = projectConfirmedSchedule(data.sessions, state);
+  const confirmed = state.confirmed || null;
+  return {
+    scenarioId: scenario.id,
+    confirmed,
+    centerSessions: sessions,
+    coachSessions: sessions.filter((entry) => entry.coachId === "jordan")
+  };
 }

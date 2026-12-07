@@ -3,13 +3,14 @@ import DemoLoopNav from "./DemoLoopNav.astro";
 import DemoImage from "./DemoImage.astro";
 import CognitCurriculumWorkspace from "./CognitCurriculumWorkspace.astro";
 import CognitCurriculumProjection from "./CognitCurriculumProjection.astro";
-import { getCognitDemoPerspectiveModel } from "../../demo/cognit-demo-model.js";
+import { getCognitDemoData, getCognitDemoPerspectiveModel } from "../../demo/cognit-demo-model.js";
 import { COGNIT_DEMO_IMAGES, getDemoCoachImage, getDemoStudentImage } from "../../demo/cognit-demo-images.js";
 
 const { view = "today" } = Astro.props;
 const model = getCognitDemoPerspectiveModel("coach");
 const eli = model.primary.student;
 const lena = model.roster.find((student) => student.id === "demo-student-lena-grant");
+const schedulingScenario = getCognitDemoData().scheduling.walkthrough;
 const workspaceTabByRoute = {
   "learners/eli": "overview",
   "learners/eli/progress": "progress",
@@ -30,7 +31,7 @@ const releases = [
 ];
 ---
 
-<section class="coach-journey" data-coach-journey data-view={journeyView}>
+<section class="coach-journey" data-coach-journey data-view={journeyView} data-scheduling-walkthrough={JSON.stringify(schedulingScenario)}>
   <DemoLoopNav role="coach" {active} />
 
   {journeyView === "today" && (
@@ -41,7 +42,7 @@ const releases = [
         <div class="session-cta"><strong>{model.session.label}</strong><a class="button primary" href="/learninghub/demo/coach/readiness">Review readiness →</a></div>
       </section>
       <div class="two-column">
-        <section class="card"><div class="section-heading"><div><span class="eyebrow">Today’s teaching</span><h2>Assigned classes</h2></div><a href="/learninghub/demo/coach/end-of-day">End-of-day review</a></div><div class="class-list"><article><div><strong>Creative App Lab</strong><span>4:00–5:30 PM · {eli.name}, {lena.name}</span></div><span class="status ready">Ready</span></article><article><div><strong>Digital Storytelling Lab</strong><span>Saturday · 10:00–11:30 AM · Mina Park, Ava Thompson</span></div><span class="status">Upcoming</span></article><article><div><strong>Harbor Academy · Creative App Lab</strong><span>Wednesday · 3:30–5:00 PM · Noah Bennett</span></div><span class="status">Upcoming</span></article></div></section>
+        <section class="card"><div class="section-heading"><div><span class="eyebrow">Today’s teaching</span><h2>Assigned classes</h2></div><a href="/learninghub/demo/coach/end-of-day">End-of-day review</a></div><div class="class-list"><article><div><strong>Creative App Lab</strong><span>4:00–5:30 PM · {eli.name}, {lena.name}</span></div><span class="status ready">Ready</span></article><article data-coach-scheduling-card><div><strong>Digital Storytelling Lab</strong><span data-coach-schedule-summary>Saturday · 10:00–11:30 AM · Media Studio · Mina Park, Ava Thompson</span><small data-coach-schedule-coach>Coach assignment pending</small></div><span class="status" data-coach-schedule-status>Upcoming</span></article><article><div><strong>Harbor Academy · Creative App Lab</strong><span>Wednesday · 3:30–5:00 PM · Noah Bennett</span></div><span class="status">Upcoming</span></article></div><a class="schedule-context-link" href="/learninghub/demo/center/context/northfield/scheduling" data-i18n="scheduling.coach.centerLink"></a></section>
         <section class="card"><span class="eyebrow">My learners</span><h2>Today’s roster</h2><div class="student-list"><a href="/learninghub/demo/coach/learners/eli"><DemoImage image={getDemoStudentImage(eli.id)} size="avatar-sm" /><span><strong>{eli.name}</strong><small>Creative App Lab · current focus ready</small></span></a><a href="/learninghub/demo/coach/progress/lena"><DemoImage image={getDemoStudentImage(lena.id)} size="avatar-sm" /><span><strong>{lena.name}</strong><small>Two active course paths</small></span></a></div></section>
       </div>
 	      <section class="card communication"><div class="content-stack"><span class="eyebrow">Coach correspondence</span><h2>Keep each follow-up in the right relationship.</h2><p>Prepare a scoped note for the Center or Eli’s authorized Family without mixing recipients or inventing history.</p></div><div class="button-stack"><a class="button secondary" href="/learninghub/demo/coach/correspondence">Open correspondence</a><a class="button text" href="/learninghub/demo/coach/releases">What’s new</a></div></section>
@@ -218,9 +219,27 @@ const releases = [
 </section>
 
 <script>
-  import { applyCognitLocale } from "../../demo/cognit-localization.js";
+  import { applyCognitLocale, translateKey } from "../../demo/cognit-localization.js";
+  import { readSchedulingWalkthroughState } from "../../demo/cognit-scheduling-walkthrough.js";
 
   document.querySelectorAll("[data-coach-journey]").forEach((root) => {
+    const schedulingScenario = JSON.parse(root.dataset.schedulingWalkthrough || "null");
+    const renderConfirmedSchedule = () => {
+      if (!schedulingScenario) return;
+      const schedulingState = readSchedulingWalkthroughState(schedulingScenario);
+      const confirmed = schedulingState.confirmed;
+      if (!confirmed) return;
+      const locale = document.documentElement.dataset.contentLocale || document.documentElement.lang || "en-US";
+      const date = (value) => new Intl.DateTimeFormat(locale,{weekday:"short",month:"short",day:"numeric",year:"numeric",timeZone:"UTC"}).format(new Date(`${value}T12:00:00Z`));
+      const time = (value) => new Intl.DateTimeFormat(locale,{hour:"numeric",minute:"2-digit",timeZone:"UTC"}).format(new Date(`2026-01-01T${value}:00Z`));
+      const template = root.querySelector("[data-coach-scheduling-card]");
+      template?.parentElement?.querySelectorAll("[data-confirmed-scheduling-card]").forEach((node)=>node.remove());
+      const sessions = confirmed.sessions.filter((session)=>session.coachId === "jordan");
+      for (const session of sessions) { const course=schedulingScenario.inputs.courses.find((entry)=>entry.id===session.courseId),room=schedulingScenario.inputs.rooms.find((entry)=>entry.id===session.roomId),card=document.createElement("article");card.dataset.confirmedSchedulingCard="";card.innerHTML=`<div><strong>${course.name}</strong><span>${date(session.date)} · ${time(session.startTime)}–${time(session.endTime)} · ${room.name}</span><small>${translateKey(locale,"scheduling.coach.confirmedBy",{coach:"Jordan Ellis"}).value}</small></div><span class="status ready">${translateKey(locale,"scheduling.status.confirmed").value}</span>`;template?.before(card); }
+      if (template) template.hidden = true;
+    };
+    document.addEventListener("cognit:language-changed", renderConfirmedSchedule);
+    renderConfirmedSchedule();
     const switchButton = root.querySelector("[data-class-switch]");
     const switchPanel = root.querySelector("[data-class-switch-panel]");
     switchButton?.addEventListener("click", () => { const open = switchButton.getAttribute("aria-expanded") === "true"; switchButton.setAttribute("aria-expanded", String(!open)); if (switchPanel instanceof HTMLElement) switchPanel.hidden = open; });
@@ -700,6 +719,18 @@ const releases = [
   .student-list small {
     color: var(--color-muted);
     line-height: 1.45;
+  }
+
+  .class-list article > div > small {
+    color: var(--color-muted);
+    font-size: .78rem;
+  }
+
+  .schedule-context-link {
+    display: inline-block;
+    margin-top: var(--coach-space-3);
+    color: var(--ink);
+    font-weight: 900;
   }
 
   .student-list a {
