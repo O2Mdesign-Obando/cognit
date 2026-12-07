@@ -11,7 +11,7 @@ export const esUSLiterals = Object.freeze({
   "Center Operations": "Operaciones del Centro", "Operating context": "Contexto operativo",
   "Home": "Inicio", "Today": "Hoy", "Communication": "Comunicación", "Rosters": "Listas",
   "Academics": "Académico", "Reports": "Informes", "Financials": "Finanzas", "Courses": "Cursos",
-  "Scheduling": "Programación", "What’s New": "Novedades", "Settings": "Configuración", "Sign out": "Cerrar sesión",
+  "Scheduling": "Programación", "Review conflicts": "Revisar conflictos", "Compare revised schedule": "Comparar horario revisado", "What’s New": "Novedades", "Settings": "Configuración", "Sign out": "Cerrar sesión",
   "Center sections": "Secciones del Centro", "Academics pages": "Páginas académicas", "User utilities": "Utilidades de usuario",
   "← Course portfolio": "← Portafolio de cursos", "Course operations": "Operaciones del curso",
   "Active": "Activo", "Inactive": "Inactivo", "HQ curriculum · v3.2": "Plan de estudios de la sede central · v3.2",

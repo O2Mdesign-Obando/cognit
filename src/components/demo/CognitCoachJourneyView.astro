@@ -228,16 +228,15 @@ const releases = [
       if (!schedulingScenario) return;
       const schedulingState = readSchedulingWalkthroughState(schedulingScenario);
       const confirmed = schedulingState.confirmed;
-      const summary = root.querySelector("[data-coach-schedule-summary]");
-      const coach = root.querySelector("[data-coach-schedule-coach]");
-      const status = root.querySelector("[data-coach-schedule-status]");
       if (!confirmed) return;
       const locale = document.documentElement.dataset.contentLocale || document.documentElement.lang || "en-US";
-      const date = new Intl.DateTimeFormat(locale,{weekday:"short",month:"short",day:"numeric",year:"numeric",timeZone:"UTC"}).format(new Date(`${confirmed.date}T12:00:00Z`));
+      const date = (value) => new Intl.DateTimeFormat(locale,{weekday:"short",month:"short",day:"numeric",year:"numeric",timeZone:"UTC"}).format(new Date(`${value}T12:00:00Z`));
       const time = (value) => new Intl.DateTimeFormat(locale,{hour:"numeric",minute:"2-digit",timeZone:"UTC"}).format(new Date(`2026-01-01T${value}:00Z`));
-      if (summary) summary.textContent = `${date} · ${time(confirmed.startTime)}–${time(confirmed.endTime)} · ${confirmed.roomName} · ${confirmed.studentNames.join(", ")}`;
-      if (coach) coach.textContent = translateKey(locale,"scheduling.coach.confirmedBy",{coach:confirmed.coachName}).value;
-      if (status) { status.textContent = translateKey(locale,"scheduling.status.confirmed").value; status.className = "status ready"; }
+      const template = root.querySelector("[data-coach-scheduling-card]");
+      template?.parentElement?.querySelectorAll("[data-confirmed-scheduling-card]").forEach((node)=>node.remove());
+      const sessions = confirmed.sessions.filter((session)=>session.coachId === "jordan");
+      for (const session of sessions) { const course=schedulingScenario.inputs.courses.find((entry)=>entry.id===session.courseId),room=schedulingScenario.inputs.rooms.find((entry)=>entry.id===session.roomId),card=document.createElement("article");card.dataset.confirmedSchedulingCard="";card.innerHTML=`<div><strong>${course.name}</strong><span>${date(session.date)} · ${time(session.startTime)}–${time(session.endTime)} · ${room.name}</span><small>${translateKey(locale,"scheduling.coach.confirmedBy",{coach:"Jordan Ellis"}).value}</small></div><span class="status ready">${translateKey(locale,"scheduling.status.confirmed").value}</span>`;template?.before(card); }
+      if (template) template.hidden = true;
     };
     document.addEventListener("cognit:language-changed", renderConfirmedSchedule);
     renderConfirmedSchedule();

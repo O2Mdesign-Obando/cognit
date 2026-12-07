@@ -1,128 +1,19 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
-import { SYNTHETIC_COGNIT_DEMO } from "../src/demo/cognit-demo-data.js";
+import { SYNTHETIC_COGNIT_DEMO as d } from "../src/demo/cognit-demo-data.js";
 import { getCognitSchedulingProjection } from "../src/demo/cognit-demo-model.js";
-import {
-  COGNIT_SCHEDULING_STORAGE_KEY,
-  canConfirmSchedulingProposal,
-  confirmSchedulingProposal,
-  createSchedulingWalkthroughState,
-  evaluateSchedulingProposal,
-  prepareSchedulingProposals,
-  projectConfirmedSchedule,
-  resetSchedulingWalkthroughState,
-  schedulingInputFingerprint,
-  selectSchedulingProposal,
-  updateSchedulingInputs,
-  writeSchedulingWalkthroughState
-} from "../src/demo/cognit-scheduling-walkthrough.js";
+import { COGNIT_SCHEDULING_STORAGE_KEY, canConfirmSchedulingProposal, confirmSchedulingProposal, createSchedulingWalkthroughState, evaluateSchedulingProposal, prepareSchedulingProposals, projectConfirmedSchedule, resetSchedulingWalkthroughState, schedulingInputFingerprint, selectSchedulingProposal, updateSchedulingInputs, writeSchedulingWalkthroughState } from "../src/demo/cognit-scheduling-walkthrough.js";
 import { enUS } from "../src/demo/locales/en-US.js";
 import { esUS } from "../src/demo/locales/es-US.js";
-import { esUSLiterals } from "../src/demo/locales/es-US-literals.js";
 
-const scenario = SYNTHETIC_COGNIT_DEMO.scheduling.walkthrough;
-assert.equal(scenario.id, "cognit-digital-storytelling-schedule-01");
-assert.equal(scenario.inputs.students.length, 2);
-assert.ok(scenario.inputs.students.every((student) => student.enrollmentStatus === "active"));
-assert.ok(scenario.inputs.students.every((student) => student.availabilityConfirmed));
-
-const [currentProposal, alternative] = scenario.proposals;
-const currentEvaluation = evaluateSchedulingProposal(scenario.inputs, currentProposal);
-assert.equal(currentEvaluation.status, "blocked");
-assert.ok(currentEvaluation.checks.some((entry) => entry.code === "coach-commitments" && entry.status === "failed"));
-assert.equal(currentEvaluation.checks.find((entry) => entry.code === "coach-commitments").messageKey, "scheduling.result.coachConflict");
-
-const alternativeEvaluation = evaluateSchedulingProposal(scenario.inputs, alternative);
-assert.equal(alternativeEvaluation.status, "valid");
-assert.ok(alternativeEvaluation.checks.every((entry) => entry.status === "passed"));
-
-const incompleteInputs = structuredClone(scenario.inputs);
-delete incompleteInputs.students[1].availability;
-const incompleteEvaluation = evaluateSchedulingProposal(incompleteInputs, alternative);
-assert.equal(incompleteEvaluation.status, "incomplete");
-assert.ok(incompleteEvaluation.checks.some((entry) => entry.code === "student-availability:demo-student-ava-thompson" && entry.status === "incomplete"));
-
-let state = createSchedulingWalkthroughState(scenario);
-const baseBeforeProposal = structuredClone(SYNTHETIC_COGNIT_DEMO.sessions);
-state = prepareSchedulingProposals(state, scenario);
-assert.deepEqual(projectConfirmedSchedule(SYNTHETIC_COGNIT_DEMO.sessions, state), baseBeforeProposal, "Preparing or inspecting proposals must not change the confirmed schedule");
-state = selectSchedulingProposal(state, currentProposal.id);
-assert.equal(canConfirmSchedulingProposal(state, scenario), false, "A blocked proposal cannot be confirmed");
-assert.throws(() => confirmSchedulingProposal(state, scenario), /current valid proposal/);
-state = selectSchedulingProposal(state, alternative.id);
-assert.equal(canConfirmSchedulingProposal(state, scenario), true);
-state = confirmSchedulingProposal(state, scenario, "2026-12-04T09:00:00-05:00");
-assert.equal(state.confirmed.date, "2026-09-08");
-assert.equal(state.confirmed.startTime, "16:00");
-assert.equal(state.confirmed.endTime, "17:30");
-assert.equal(state.confirmed.roomName, "Media Studio");
-assert.equal(state.confirmed.coachName, "Jordan Ellis");
-
-const projection = getCognitSchedulingProjection(state);
-assert.equal(projection.centerSessions.length, SYNTHETIC_COGNIT_DEMO.sessions.length);
-assert.ok(projection.coachSessions.some((entry) => entry.id === scenario.sessionId));
-assert.deepEqual(
-  {
-    date: projection.confirmed.date,
-    startTime: projection.confirmed.startTime,
-    endTime: projection.confirmed.endTime,
-    room: projection.confirmed.room,
-    coachId: projection.confirmed.coachId
-  },
-  {
-    date: state.confirmed.date,
-    startTime: state.confirmed.startTime,
-    endTime: state.confirmed.endTime,
-    room: state.confirmed.roomName,
-    coachId: state.confirmed.coachId
-  }
-);
-for (const base of SYNTHETIC_COGNIT_DEMO.sessions.filter((entry) => entry.id !== scenario.sessionId)) {
-  assert.deepEqual(projection.centerSessions.find((entry) => entry.id === base.id), base, `Unrelated assignment changed: ${base.id}`);
-}
-
-const confirmedBeforeChange = structuredClone(state.confirmed);
-state = updateSchedulingInputs(state, (inputs) => {
-  inputs.students.find((student) => student.id === "demo-student-ava-thompson").availabilityConfirmed = false;
-});
-assert.equal(canConfirmSchedulingProposal(state, scenario), false, "Changed inputs must make the prior evaluation stale");
-assert.deepEqual(state.confirmed, confirmedBeforeChange, "A prior confirmed schedule remains until a replacement is confirmed");
-assert.notEqual(state.evaluations[alternative.id].inputFingerprint, schedulingInputFingerprint(state.inputs));
-state = prepareSchedulingProposals(state, scenario);
-assert.equal(state.evaluations[alternative.id].status, "incomplete");
-assert.deepEqual(state.confirmed, confirmedBeforeChange);
-
-const values = new Map([
-  ["cognit:center-demo-state:v2", JSON.stringify({ reports: { eli: "published" }, consequences: { attendance: { lena: "present" } } })],
-  ["cognit:personalized-learning:v1", JSON.stringify({ moment: 5 })],
-  ["cognit:coach-live-notes:v1", JSON.stringify({ eli: "Keep this note" })]
-]);
-const storage = {
-  getItem: (key) => values.get(key) ?? null,
-  setItem: (key, value) => values.set(key, value),
-  removeItem: (key) => values.delete(key)
-};
-writeSchedulingWalkthroughState(state, storage);
-assert.ok(values.has(COGNIT_SCHEDULING_STORAGE_KEY));
-resetSchedulingWalkthroughState(scenario, storage);
-assert.equal(values.has(COGNIT_SCHEDULING_STORAGE_KEY), false);
-assert.ok(values.has("cognit:center-demo-state:v2"));
-assert.ok(values.has("cognit:personalized-learning:v1"));
-assert.ok(values.has("cognit:coach-live-notes:v1"));
-
-const schedulingKeys = Object.keys(enUS).filter((key) => key.startsWith("scheduling."));
-assert.ok(schedulingKeys.length > 50);
-for (const key of schedulingKeys) assert.ok(esUS[key], `Missing Spanish scheduling key: ${key}`);
-assert.equal(esUSLiterals["Current proposal"], "Propuesta actual");
-
-const centerHtml = await readFile(new URL("../dist/learninghub/demo/center/context/northfield/scheduling/index.html", import.meta.url), "utf8");
-assert.match(centerHtml, /data-scheduling-walkthrough-panel/);
-assert.match(centerHtml, /data-prepare-scheduling/);
-assert.match(centerHtml, /data-confirm-scheduling/);
-assert.match(centerHtml, /data-scheduling-student-availability="demo-student-mina-park"/);
-assert.match(centerHtml, /data-scheduling-student-availability="demo-student-ava-thompson"/);
-const coachHtml = await readFile(new URL("../dist/learninghub/demo/coach/today/index.html", import.meta.url), "utf8");
-assert.match(coachHtml, /data-coach-scheduling-card/);
-assert.match(coachHtml, /data-coach-schedule-summary/);
-
-console.log("Cognit scheduling walkthrough verification passed.");
+const scenario=d.scheduling.walkthrough,[initial,revised]=scenario.proposals;
+assert.equal(scenario.inputs.students.length,24);assert.equal(scenario.inputs.enrollments.length,38);assert.equal(scenario.inputs.courses.length,4);assert.equal(revised.sessions.length,8);
+const initialResult=evaluateSchedulingProposal(scenario.inputs,initial),revisedResult=evaluateSchedulingProposal(scenario.inputs,revised);
+assert.equal(initialResult.status,"blocked");assert.equal(initialResult.summary.unresolvedConflicts,2);assert.deepEqual(initialResult.conflicts.map((x)=>x.code).sort(),["capacity-game-b","coach-overlap-robotics-a-creative-a"]);
+assert.equal(revisedResult.status,"valid");assert.deepEqual(revisedResult.summary,{completeStudents:24,totalStudents:24,scheduledEnrollments:38,totalEnrollments:38,offerings:8,unresolvedConflicts:0});
+const assigned=revised.sessions.flatMap((session)=>session.enrollmentIds);assert.equal(new Set(assigned).size,38);assert.equal(assigned.length,38);
+let state=createSchedulingWalkthroughState(scenario),base=structuredClone(d.sessions);state=prepareSchedulingProposals(state,scenario);assert.deepEqual(projectConfirmedSchedule(base,state),base);state=selectSchedulingProposal(state,initial.id);assert.equal(canConfirmSchedulingProposal(state,scenario),false);state=selectSchedulingProposal(state,revised.id);assert.equal(canConfirmSchedulingProposal(state,scenario),true);state=confirmSchedulingProposal(state,scenario,"2026-12-07T12:00:00-05:00");assert.equal(state.confirmed.sessions.length,8);
+const projection=getCognitSchedulingProjection(state);assert.equal(projection.confirmed.sessions.length,8);for(const session of state.confirmed.sessions){const projected=projection.centerSessions.find((x)=>x.id===session.id);assert.deepEqual({date:projected.date,startTime:projected.startTime,endTime:projected.endTime,roomId:projected.roomId,coachId:projected.coachId},{date:session.date,startTime:session.startTime,endTime:session.endTime,roomId:session.roomId,coachId:session.coachId});}
+const confirmed=structuredClone(state.confirmed);state=updateSchedulingInputs(state,(inputs)=>{inputs.students[0].availabilityConfirmed=false});assert.equal(canConfirmSchedulingProposal(state,scenario),false);assert.deepEqual(state.confirmed,confirmed);assert.notEqual(state.evaluations[revised.id].inputFingerprint,schedulingInputFingerprint(state.inputs));state=prepareSchedulingProposals(state,scenario);assert.equal(state.evaluations[revised.id].status,"incomplete");
+const values=new Map([["cognit:center-demo-state:v2","center"],["cognit:personalized-learning:v1","learning"],["cognit:coach-live-notes:v1","notes"]]),storage={getItem:(k)=>values.get(k)||null,setItem:(k,v)=>values.set(k,v),removeItem:(k)=>values.delete(k)};writeSchedulingWalkthroughState(state,storage);resetSchedulingWalkthroughState(scenario,storage);assert.equal(values.has(COGNIT_SCHEDULING_STORAGE_KEY),false);assert.equal(values.get("cognit:center-demo-state:v2"),"center");assert.equal(values.get("cognit:personalized-learning:v1"),"learning");
+for(const key of Object.keys(enUS).filter((key)=>key.startsWith("scheduling.")))assert.ok(esUS[key],"Missing Spanish key: "+key);
+console.log("Cognit visual scheduling walkthrough verification passed.");

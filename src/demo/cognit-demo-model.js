@@ -172,13 +172,11 @@ export function getCognitSchedulingProjection(walkthroughState) {
   const scenario = data.scheduling.walkthrough;
   const state = normalizeSchedulingWalkthroughState(walkthroughState, scenario);
   const sessions = projectConfirmedSchedule(data.sessions, state);
-  const confirmed = state.confirmed
-    ? sessions.find((entry) => entry.id === state.confirmed.sessionId) || null
-    : null;
+  const confirmed = state.confirmed || null;
   return {
     scenarioId: scenario.id,
     confirmed,
     centerSessions: sessions,
-    coachSessions: sessions.filter((entry) => entry.coachId === "demo-coach-jordan-ellis")
+    coachSessions: sessions.filter((entry) => entry.coachId === "jordan")
   };
 }
