@@ -921,5 +921,7 @@ export const esUSLiterals = Object.freeze({
   , "Current Saturday proposal": "Propuesta actual del sábado", "Tuesday alternative": "Alternativa del martes"
   , "90 minutes · capacity 7 · 1 Coach required": "90 minutos · capacidad 7 · se requiere 1 Instructor"
   , "Saturday · 10:00–11:30 AM · Media Studio · Mina Park, Ava Thompson": "Sábado · 10:00–11:30 a. m. · Estudio multimedia · Mina Park, Ava Thompson"
+  , "38 enrollments. Four courses. One workable week.": "38 inscripciones. Cuatro cursos. Una semana viable."
+  , "Bring student availability, Coach commitments, room capacity, and course requirements together.": "Reúne la disponibilidad de los estudiantes, los compromisos de los Instructores, la capacidad de las salas y los requisitos de los cursos."
   , "Coach assignment pending": "Asignación de Instructor pendiente", "Upcoming": "Próximamente"
 });

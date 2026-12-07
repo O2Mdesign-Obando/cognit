@@ -165,23 +165,167 @@ function initializeLegacySchedulingWalkthrough(root) {
 }
 
 function initializeSchedulingWalkthrough(root) {
-  const scenario=JSON.parse(root.dataset.schedulingWalkthrough||"null"),panel=root.querySelector("[data-scheduling-walkthrough-panel]");if(!scenario||!panel)return;
-  let state=readSchedulingWalkthroughState(scenario),viewId=state.selectedProposalId||scenario.proposals[0].id,selectedSessionId=null;
-  const persist=()=>writeSchedulingWalkthroughState(state),byId=(items,id)=>items.find((item)=>item.id===id),message=(entry)=>scheduleText(entry.messageKey,entry.params);
-  function details(session,evaluation){const node=panel.querySelector("[data-scheduling-details]");if(!session){node.innerHTML="<p>"+scheduleText("scheduling.details.prompt")+"</p>";return}const course=byId(state.inputs.courses,session.courseId),coach=byId(state.inputs.coaches,session.coachId),room=byId(state.inputs.rooms,session.roomId),names=session.enrollmentIds.map((id)=>{const enrollment=byId(state.inputs.enrollments,id);return byId(state.inputs.students,enrollment?.studentId)?.name}).filter(Boolean),conflicts=(evaluation?.conflicts||[]).filter((entry)=>entry.sessionIds.includes(session.id));node.innerHTML="<h4>"+course.name+"</h4><p><strong>"+formatScheduleDate(session.date)+" · "+formatScheduleTime(session.startTime)+"–"+formatScheduleTime(session.endTime)+"</strong></p><p>"+coach.name+" · "+room.name+" · "+names.length+"/"+course.capacity+"</p><p>"+scheduleText("scheduling.details.students")+": "+names.join(", ")+"</p>"+(conflicts.length?"<ul>"+conflicts.map((entry)=>"<li>"+message(entry)+"</li>").join("")+"</ul>":"<p>"+scheduleText("scheduling.details.clear")+"</p>");}
-  function render(){const fingerprint=schedulingInputFingerprint(state.inputs),evaluation=state.evaluations[viewId],proposal=byId(scenario.proposals,viewId),current=evaluation?.inputFingerprint===fingerprint,tabs=panel.querySelector("[data-scheduling-version-tabs]");tabs.replaceChildren(...scenario.proposals.map((entry,index)=>{const button=document.createElement("button");button.type="button";button.setAttribute("aria-pressed",String(viewId===entry.id));button.textContent=scheduleText(index?"scheduling.version.revised":"scheduling.version.initial");button.addEventListener("click",()=>{viewId=entry.id;selectedSessionId=null;if(state.evaluations[entry.id]?.status==="valid")state=selectSchedulingProposal(state,entry.id);persist();render()});return button}));
-    const summary=evaluation?.summary||{completeStudents:0,totalStudents:24,scheduledEnrollments:0,totalEnrollments:38,offerings:8,unresolvedConflicts:0};panel.querySelector("[data-scheduling-summary]").innerHTML=[["scheduling.summary.students",summary.completeStudents+"/"+summary.totalStudents],["scheduling.summary.enrollments",summary.scheduledEnrollments+"/"+summary.totalEnrollments],["scheduling.summary.offerings",summary.offerings],["scheduling.summary.conflicts",summary.unresolvedConflicts]].map((pair)=>"<article><span>"+scheduleText(pair[0])+"</span><strong>"+pair[1]+"</strong></article>").join("");
-    const calendar=panel.querySelector("[data-scheduling-calendar]");calendar.replaceChildren(...["2026-09-08","2026-09-09","2026-09-12"].map((date)=>{const day=document.createElement("section");day.className="scheduling-day";day.innerHTML="<h4>"+formatScheduleDate(date)+"</h4>";proposal.sessions.filter((entry)=>entry.date===date).sort((a,b)=>a.startTime.localeCompare(b.startTime)).forEach((session)=>{const course=byId(state.inputs.courses,session.courseId),coach=byId(state.inputs.coaches,session.coachId),room=byId(state.inputs.rooms,session.roomId),conflicts=(evaluation?.conflicts||[]).filter((entry)=>entry.sessionIds.includes(session.id)),button=document.createElement("button");button.type="button";button.className="scheduling-session course-"+course.color+(conflicts.length?" has-conflict":"");button.innerHTML="<strong>"+course.name+"</strong><span>"+formatScheduleTime(session.startTime)+"–"+formatScheduleTime(session.endTime)+"</span><small>"+coach.name+" · "+room.name+"</small><small>"+session.enrollmentIds.length+"/"+course.capacity+" "+scheduleText("scheduling.calendar.enrolled")+(conflicts.length?" · "+conflicts.length+" "+scheduleText("scheduling.calendar.conflicts"):"")+"</small>";button.addEventListener("click",()=>{selectedSessionId=session.id;details(session,evaluation);panel.querySelector("[data-scheduling-details]")?.focus()});day.append(button)});return day}));
-    details(byId(proposal.sessions,selectedSessionId),evaluation);const conflictNode=panel.querySelector("[data-scheduling-conflicts]"),visible=evaluation?.conflicts||[];conflictNode.innerHTML=!evaluation?"":visible.length?visible.map((entry)=>"<article><strong>"+scheduleText("scheduling.conflict.heading")+"</strong><p>"+message(entry)+"</p></article>").join(""):"<article class='valid'><strong>"+scheduleText("scheduling.conflict.clearHeading")+"</strong><p>"+scheduleText("scheduling.conflict.clear")+"</p></article>";
-    panel.querySelectorAll("[data-scheduling-proposal]").forEach((card)=>card.hidden=true);const overall=panel.querySelector("[data-scheduling-overall-status]"),stale=evaluation&&!current;overall.textContent=scheduleText("scheduling.status."+(state.confirmed?"confirmed":stale?"stale":evaluation?evaluation.status:"notPrepared"));
-    const canConfirm=state.selectedProposalId===viewId&&canConfirmSchedulingProposal(state,scenario),confirm=panel.querySelector("[data-confirm-scheduling]");confirm.disabled=!canConfirm;panel.querySelector("[data-scheduling-guidance]").textContent=scheduleText(canConfirm?"scheduling.guidance.confirm":stale?"scheduling.guidance.stale":"scheduling.guidance.prepare");
-    const receipt=panel.querySelector("[data-scheduling-receipt]");receipt.hidden=!state.confirmed;if(state.confirmed){receipt.querySelector("[data-confirmed-week]").textContent=scenario.week.label;receipt.querySelector("[data-confirmed-offerings]").textContent=state.confirmed.summary.offerings;receipt.querySelector("[data-confirmed-enrollments]").textContent=state.confirmed.summary.scheduledEnrollments+"/"+state.confirmed.summary.totalEnrollments;receipt.querySelector("[data-confirmed-conflicts]").textContent=state.confirmed.summary.unresolvedConflicts;}
-    panel.querySelectorAll("[data-select-scheduling-proposal]").forEach((control)=>{control.disabled=!evaluation||evaluation.status!=="valid"||!current;control.checked=state.selectedProposalId===control.value;control.onchange=()=>{state=selectSchedulingProposal(state,control.value);viewId=control.value;persist();render()}});
+  const scenario = JSON.parse(root.dataset.schedulingWalkthrough || "null");
+  const panel = root.querySelector("[data-scheduling-walkthrough-panel]");
+  if (!scenario || !panel) return;
+  const dates = ["2026-09-08", "2026-09-09", "2026-09-12"];
+  const dayStarts = { "2026-09-08":"15:00", "2026-09-09":"15:00", "2026-09-12":"09:00" };
+  const minutes = (value) => value.split(":").map(Number).reduce((hours, part) => hours * 60 + part);
+  const byId = (items, id) => items.find((item) => item.id === id);
+  const message = (entry) => scheduleText(entry.messageKey, entry.params);
+  const formatWeek = () => `${formatScheduleDate(scenario.week.startDate)}–${formatScheduleDate(scenario.week.endDate)}`;
+  let state = readSchedulingWalkthroughState(scenario);
+  let viewId = state.selectedProposalId || scenario.proposals[0].id;
+  let selectedSessionId = null;
+  const persist = () => writeSchedulingWalkthroughState(state);
+
+  function sessionLabel(session) {
+    const course = byId(state.inputs.courses, session.courseId);
+    const suffix = session.id.endsWith("-a") ? "A" : session.id.endsWith("-b") ? "B" : "";
+    return `${course.name}${suffix ? ` ${suffix}` : ""}`;
   }
-  panel.querySelector("[data-prepare-scheduling]")?.addEventListener("click",()=>{state=prepareSchedulingProposals(state,scenario);viewId=scenario.proposals[0].id;persist();render()});
-  panel.querySelector("[data-confirm-scheduling]")?.addEventListener("click",()=>{state=confirmSchedulingProposal(state,scenario);persist();render();panel.querySelector("[data-scheduling-receipt]")?.focus()});
-  panel.querySelector("[data-reset-scheduling]")?.addEventListener("click",()=>{if(hasMeaningfulSchedulingWork(state)&&!window.confirm(scheduleText("scheduling.reset.confirm")))return;state=resetSchedulingWalkthroughState(scenario);viewId=scenario.proposals[0].id;render()});
-  document.addEventListener("cognit:language-changed",render);render();
+
+  function renderDetails(session, evaluation) {
+    const node = panel.querySelector("[data-scheduling-details]");
+    if (!session) { node.innerHTML = `<p>${scheduleText("scheduling.details.prompt")}</p>`; return; }
+    const course = byId(state.inputs.courses, session.courseId);
+    const coach = byId(state.inputs.coaches, session.coachId);
+    const room = byId(state.inputs.rooms, session.roomId);
+    const names = session.enrollmentIds.map((id) => {
+      const enrollment = byId(state.inputs.enrollments, id);
+      return byId(state.inputs.students, enrollment?.studentId)?.name;
+    }).filter(Boolean);
+    const conflicts = (evaluation?.conflicts || []).filter((entry) => entry.sessionIds.includes(session.id));
+    node.innerHTML = `<h4>${sessionLabel(session)}</h4><p><strong>${formatScheduleDate(session.date)} · ${formatScheduleTime(session.startTime)}–${formatScheduleTime(session.endTime)}</strong></p><p>${coach.name} · ${room.name} · ${names.length}/${course.capacity}</p><p>${scheduleText("scheduling.details.students")}: ${names.join(", ")}</p>${conflicts.length ? `<ul>${conflicts.map((entry) => `<li>${message(entry)}</li>`).join("")}</ul>` : `<p>${scheduleText("scheduling.details.clear")}</p>`}`;
+  }
+
+  function renderCalendar(proposal, evaluation) {
+    const calendar = panel.querySelector("[data-scheduling-calendar]");
+    if (!evaluation) {
+      calendar.innerHTML = `<div class="scheduling-empty-calendar"><p>${scheduleText("scheduling.calendar.empty")}</p></div>`;
+      return;
+    }
+    calendar.replaceChildren(...dates.map((date) => {
+      const day = document.createElement("section");
+      day.className = "scheduling-day";
+      const start = dayStarts[date];
+      day.innerHTML = `<div class="scheduling-day-heading"><h4>${formatScheduleDate(date)}</h4><span>${formatScheduleTime(start)}–${formatScheduleTime(String(Math.floor((minutes(start) + 240) / 60)).padStart(2,"0") + ":" + String((minutes(start) + 240) % 60).padStart(2,"0"))}</span></div><div class="scheduling-room-labels"><span>${state.inputs.rooms[0].name}</span><span>${state.inputs.rooms[1].name}</span></div><div class="scheduling-day-grid">${[0,60,120,180].map((offset) => `<span class="scheduling-time-tick" style="--tick:${offset / 240 * 100}%">${formatScheduleTime(String(Math.floor((minutes(start) + offset) / 60)).padStart(2,"0") + ":" + String((minutes(start) + offset) % 60).padStart(2,"0"))}</span>`).join("")}</div>`;
+      const grid = day.querySelector(".scheduling-day-grid");
+      proposal.sessions.filter((entry) => entry.date === date).sort((a,b) => a.startTime.localeCompare(b.startTime)).forEach((session) => {
+        const course = byId(state.inputs.courses, session.courseId);
+        const coach = byId(state.inputs.coaches, session.coachId);
+        const room = byId(state.inputs.rooms, session.roomId);
+        const conflicts = (evaluation.conflicts || []).filter((entry) => entry.sessionIds.includes(session.id));
+        const button = document.createElement("button");
+        const duration = minutes(session.endTime) - minutes(session.startTime);
+        const offset = minutes(session.startTime) - minutes(start);
+        const lane = Math.max(0, state.inputs.rooms.findIndex((entry) => entry.id === session.roomId));
+        button.type = "button";
+        button.className = `scheduling-session course-${course.color}${conflicts.length ? " has-conflict" : ""}`;
+        button.style.setProperty("--start", String(offset));
+        button.style.setProperty("--duration", String(duration));
+        button.style.setProperty("--lane", String(lane));
+        button.setAttribute("aria-label", `${sessionLabel(session)}, ${formatScheduleDate(date)}, ${formatScheduleTime(session.startTime)}–${formatScheduleTime(session.endTime)}, ${coach.name}, ${room.name}, ${session.enrollmentIds.length} of ${course.capacity}${conflicts.length ? `, ${conflicts.length} ${scheduleText("scheduling.calendar.conflicts")}` : ""}`);
+        button.innerHTML = `<strong>${sessionLabel(session)}</strong><span>${formatScheduleTime(session.startTime)}–${formatScheduleTime(session.endTime)}</span><small>${coach.name} · ${room.name}</small><small>${session.enrollmentIds.length}/${course.capacity} ${scheduleText("scheduling.calendar.enrolled")}</small>${conflicts.length ? `<small class="scheduling-session-warning">⚠ ${conflicts.length} ${scheduleText("scheduling.calendar.conflicts")}</small>` : ""}`;
+        button.addEventListener("click", () => { selectedSessionId = session.id; renderDetails(session, evaluation); panel.querySelector("[data-scheduling-details]")?.focus(); });
+        grid.append(button);
+      });
+      return day;
+    }));
+  }
+
+  function renderChanges(proposal) {
+    const node = panel.querySelector("[data-scheduling-changes]");
+    const list = node.querySelector("ul");
+    const initial = scenario.proposals[0];
+    const changes = [];
+    for (const session of proposal.sessions) {
+      const before = byId(initial.sessions, session.id);
+      if (!before) continue;
+      if (before.coachId !== session.coachId) changes.push(scheduleText("scheduling.changes.coach", { offering:sessionLabel(session), from:byId(state.inputs.coaches,before.coachId).name, to:byId(state.inputs.coaches,session.coachId).name }));
+    }
+    const moved = state.inputs.enrollments.map((enrollment) => {
+      const from = initial.sessions.find((session) => session.enrollmentIds.includes(enrollment.id));
+      const to = proposal.sessions.find((session) => session.enrollmentIds.includes(enrollment.id));
+      return from && to && from.id !== to.id ? { enrollment, from, to } : null;
+    }).filter(Boolean);
+    if (moved.length) changes.push(scheduleText("scheduling.changes.enrollments", { count:moved.length, from:sessionLabel(moved[0].from), to:sessionLabel(moved[0].to) }));
+    node.hidden = changes.length === 0;
+    list.replaceChildren(...changes.map((change) => { const item = document.createElement("li"); item.textContent = change; return item; }));
+  }
+
+  function render() {
+    const fingerprint = schedulingInputFingerprint(state.inputs);
+    const evaluation = state.evaluations[viewId];
+    const proposal = byId(scenario.proposals, viewId);
+    const current = evaluation?.inputFingerprint === fingerprint;
+    const prepared = Boolean(evaluation);
+    panel.dataset.phase = prepared ? "prepared" : "demand";
+    panel.querySelector(".scheduling-week-pill").textContent = formatWeek();
+    panel.querySelectorAll("[data-scheduling-student-availability]").forEach((control) => {
+      control.checked = byId(state.inputs.students, control.dataset.schedulingStudentAvailability)?.availabilityConfirmed === true;
+    });
+    const tabs = panel.querySelector("[data-scheduling-version-tabs]");
+    tabs.hidden = !prepared;
+    tabs.replaceChildren(...scenario.proposals.map((entry,index) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.setAttribute("aria-pressed", String(viewId === entry.id));
+      button.textContent = scheduleText(index ? "scheduling.version.revised" : "scheduling.version.initial");
+      button.addEventListener("click", () => { viewId = entry.id; selectedSessionId = null; if (state.evaluations[entry.id]?.status === "valid") state = selectSchedulingProposal(state, entry.id); persist(); render(); });
+      return button;
+    }));
+    const summaryNode = panel.querySelector("[data-scheduling-summary]");
+    summaryNode.hidden = !prepared;
+    if (prepared) {
+      const affectedSessions = new Set(evaluation.conflicts.flatMap((entry) => entry.sessionIds));
+      const validEnrollments = new Set(proposal.sessions.filter((session) => !affectedSessions.has(session.id)).flatMap((session) => session.enrollmentIds));
+      const completeStudents = state.inputs.students.filter((student) => {
+        const studentEnrollments = state.inputs.enrollments.filter((entry) => entry.studentId === student.id);
+        return studentEnrollments.length > 0 && studentEnrollments.every((entry) => validEnrollments.has(entry.id));
+      }).length;
+      summaryNode.innerHTML = [["scheduling.summary.students",`${completeStudents}/${evaluation.summary.totalStudents}`],["scheduling.summary.enrollments",`${validEnrollments.size}/${evaluation.summary.totalEnrollments}`],["scheduling.summary.offerings",evaluation.summary.offerings],["scheduling.summary.conflicts",evaluation.summary.unresolvedConflicts]].map(([key,value]) => `<article><span>${scheduleText(key)}</span><strong>${value}</strong></article>`).join("");
+    }
+    renderCalendar(proposal, evaluation);
+    renderDetails(prepared ? byId(proposal.sessions, selectedSessionId) : null, evaluation);
+    const review = panel.querySelector("[data-scheduling-review-panel]");
+    review.hidden = !prepared;
+    const visible = evaluation?.conflicts || [];
+    panel.querySelector("[data-scheduling-conflicts]").innerHTML = !prepared ? "" : visible.length ? visible.map((entry) => `<article><strong>${scheduleText("scheduling.conflict.heading")}</strong><p>${message(entry)}</p></article>`).join("") : `<article class="valid"><strong>${scheduleText("scheduling.conflict.clearHeading")}</strong><p>${scheduleText("scheduling.conflict.clear")}</p></article>`;
+    renderChanges(proposal);
+    const revisedAction = panel.querySelector("[data-show-revised-scheduling]");
+    revisedAction.hidden = !prepared || viewId !== scenario.proposals[0].id;
+    const stale = evaluation && !current;
+    const overall = panel.querySelector("[data-scheduling-overall-status]");
+    const statusKey = state.confirmed ? "confirmed" : stale ? "stale" : evaluation ? evaluation.status : "notPrepared";
+    overall.textContent = scheduleText(`scheduling.status.${statusKey}`);
+    overall.className = `status-chip ${statusKey === "confirmed" ? "ready" : ["stale","blocked","incomplete"].includes(statusKey) ? "clarification" : "neutral"}`;
+    const alreadyConfirmed = state.confirmed?.proposalId === viewId && state.confirmed?.proposalVersion === proposal.version && state.confirmed?.inputFingerprint === fingerprint;
+    const canConfirm = !alreadyConfirmed && state.selectedProposalId === viewId && canConfirmSchedulingProposal(state, scenario);
+    const confirmButton = panel.querySelector("[data-confirm-scheduling]");
+    confirmButton.disabled = !canConfirm;
+    confirmButton.textContent = scheduleText(alreadyConfirmed ? "scheduling.action.confirmed" : "scheduling.action.confirm");
+    panel.querySelector("[data-scheduling-guidance]").textContent = scheduleText(alreadyConfirmed ? "scheduling.guidance.confirmed" : canConfirm ? "scheduling.guidance.confirm" : stale ? "scheduling.guidance.stale" : "scheduling.guidance.prepare");
+    const receipt = panel.querySelector("[data-scheduling-receipt]");
+    receipt.hidden = !state.confirmed;
+    if (state.confirmed) {
+      receipt.querySelector("[data-confirmed-week]").textContent = formatWeek();
+      receipt.querySelector("[data-confirmed-offerings]").textContent = state.confirmed.summary.offerings;
+      receipt.querySelector("[data-confirmed-enrollments]").textContent = `${state.confirmed.summary.scheduledEnrollments}/${state.confirmed.summary.totalEnrollments}`;
+      receipt.querySelector("[data-confirmed-conflicts]").textContent = state.confirmed.summary.unresolvedConflicts;
+    }
+  }
+
+  panel.querySelectorAll("[data-scheduling-student-availability]").forEach((control) => control.addEventListener("change", () => {
+    state = updateSchedulingInputs(state, (inputs) => { const student = byId(inputs.students, control.dataset.schedulingStudentAvailability); if (student) student.availabilityConfirmed = control.checked; });
+    persist(); render();
+  }));
+  panel.querySelector("[data-prepare-scheduling]")?.addEventListener("click", () => { state = prepareSchedulingProposals(state, scenario); viewId = scenario.proposals[0].id; selectedSessionId = null; persist(); render(); });
+  panel.querySelector("[data-show-revised-scheduling]")?.addEventListener("click", () => { viewId = scenario.proposals[1].id; selectedSessionId = null; if (state.evaluations[viewId]?.status === "valid") state = selectSchedulingProposal(state, viewId); persist(); render(); });
+  panel.querySelector("[data-confirm-scheduling]")?.addEventListener("click", () => { state = confirmSchedulingProposal(state, scenario); persist(); render(); panel.querySelector("[data-scheduling-receipt]")?.focus(); });
+  panel.querySelector("[data-reset-scheduling]")?.addEventListener("click", () => { if (hasMeaningfulSchedulingWork(state) && !window.confirm(scheduleText("scheduling.reset.confirm"))) return; state = resetSchedulingWalkthroughState(scenario); viewId = scenario.proposals[0].id; selectedSessionId = null; render(); });
+  document.addEventListener("cognit:language-changed", render);
+  render();
 }
 
 document.querySelectorAll("[data-center-root]").forEach((root)=>{
